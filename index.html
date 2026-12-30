@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>导线截面积计算器 · 单相 / 三相</title>
+<link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#f4f6f9">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --ink:#1d2129; --sub:#5b6472; --line:#e4e8ee;
+    --blue:#1f6feb; --blue-soft:#e8f1ff; --green:#1a7f4b; --green-soft:#e6f6ee;
+    --amber:#b26a00; --amber-soft:#fff4e0; --red:#c62828; --red-soft:#fdecec;
+    --hero:#f7faff; --hero-line:#e2ebf8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:30px 20px 64px}
+
+  /* ---------- header ---------- */
+  .hero{}
+  .hero h1{margin:0 0 6px;font-size:25px;letter-spacing:.2px;line-height:1.3}
+  .hero p{margin:0;color:var(--sub);font-size:14px}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,376px) minmax(0,1fr);gap:20px;align-items:start;margin-top:22px}
+  @media(max-width:980px){.layout{grid-template-columns:1fr}}
+  .side{position:sticky;top:16px}
+  .resultcol{position:sticky;top:16px}
+  @media(max-width:980px){.side,.resultcol{position:static}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card h2{font-size:15px;margin:0 0 16px;display:flex;align-items:center;gap:8px;font-weight:700}
+  .card h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--blue);flex:none}
+  .wide{margin-top:20px}
+
+  /* ---------- form groups ---------- */
+  .group{padding-top:11px;margin-top:11px;border-top:1px solid var(--line)}
+  .group.first{padding-top:0;margin-top:0;border-top:0}
+  .gtitle{font-size:11px;font-weight:700;color:#98a2b3;letter-spacing:.08em;margin-bottom:9px}
+  .field{margin-bottom:9px}
+  .field:last-child{margin-bottom:0}
+  .field label{display:block;font-size:12px;color:var(--sub);margin-bottom:5px}
+  .field label b{color:var(--ink);font-weight:650}
+
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:#eef1f5;border-radius:10px;padding:3px;gap:3px}
+  .seg button{width:100%;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:0;background:transparent;padding:8px 6px;border-radius:8px;font:inherit;font-size:13.5px;color:var(--sub);cursor:pointer}
+  .seg button.on{font-weight:650}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+
+  .inputrow{display:flex;gap:8px;align-items:stretch}
+  input[type=text]{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:16px;background:#fff;color:var(--ink);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+  input[type=text]:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  input[type=text].invalid{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+  .unit{display:flex;align-items:center;padding:0 11px;background:#f0f3f7;border:1px solid var(--line);border-radius:9px;color:var(--sub);font-size:13px;white-space:nowrap;flex:none}
+
+  .hint{font-size:9.5px;color:#98a2b3;margin-top:4px;line-height:1.45}
+  .hint b{color:var(--ink);font-weight:600}
+  .ferr{display:none;font-size:9.5px;color:var(--red);margin-top:3px;line-height:1.4}
+  .ferr.show{display:block}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12px;color:var(--sub);cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--blue);color:var(--blue)}
+  .chip.on{border-color:#b9d4fb;background:var(--blue-soft);color:var(--blue);font-weight:600}
+
+  /* ---------- custom select ---------- */
+  .select{position:relative}
+  .sel-btn{width:100%;height:40px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;text-align:left}
+  .sel-btn:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+  .sel-btn .sel-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .caret{width:8px;height:8px;border-right:1.8px solid var(--sub);border-bottom:1.8px solid var(--sub);transform:rotate(45deg);transition:.18s;flex:none;margin-right:3px}
+  .select.open .caret{transform:rotate(-135deg);margin-top:5px}
+  .sel-list{position:absolute;left:0;right:0;top:calc(100% + 6px);width:100%;margin:0;padding:5px;list-style:none;
+    background:#fff;border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 28px rgba(16,24,40,.14);
+    display:none;z-index:40}
+  .select.open .sel-list{display:block}
+  .sel-opt{padding:9px 10px;border-radius:7px;font-size:13.5px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--ink)}
+  .sel-opt:hover{background:#f2f5fa}
+  .sel-opt.on{background:var(--blue-soft);color:var(--blue);font-weight:650}
+  .sel-opt small{color:var(--sub);font-weight:400;font-size:11.5px;white-space:nowrap}
+
+  /* ---------- result ---------- */
+  .reshero{background:var(--hero);border:1px solid var(--hero-line);border-radius:12px;padding:18px 20px}
+  .recommend{display:grid;grid-template-columns:65% 1fr;grid-template-rows:auto auto;align-items:center;column-gap:0;row-gap:3px;min-width:0}
+  .recommend .rlabel{grid-column:1;grid-row:1;justify-self:start;font-size:11.5px;font-weight:650;color:var(--blue);letter-spacing:.06em;background:#e8f1ff;border-radius:6px;padding:3px 10px;white-space:nowrap}
+  .recommend .badge{grid-column:1;grid-row:2;justify-self:start;border-radius:6px;font-size:11.5px;font-weight:650;padding:3px 10px}
+  .recommend .rval{grid-column:2;grid-row:1 / 3;justify-self:start;align-self:center}
+  @media(max-width:640px){
+    .recommend .rnum{font-size:32px}
+    .recommend .runit{font-size:12px}
+  }
+  .recommend .rval{display:flex;align-items:baseline;gap:6px;flex:none}
+  .recommend .rnum.empty{font-size:28px;color:#b6bfcc}
+  .recommend .rnum{font-size:39px;font-weight:800;letter-spacing:-1.4px;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .recommend .runit{font-size:13px;font-weight:700;color:var(--sub)}
+  .calcval{font-size:14.5px;color:#98a2b3;margin-top:5px;font-variant-numeric:tabular-nums}
+  .badge{font-size:11.5px;padding:3px 10px;border-radius:6px;background:var(--green-soft);color:var(--green);font-weight:650;white-space:nowrap}
+  .badge.warn{background:var(--amber-soft);color:var(--amber)}
+  .badge.idle{background:#eef1f5;color:var(--sub);font-weight:600}
+  .reshero .hint{margin-top:5px;font-size:9.5px}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+  .kpi .k{font-size:11.5px;font-weight:400;color:var(--sub);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi .v{font-size:11.5px;font-weight:400;color:var(--ink);margin-top:1px;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .blockhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px}
+  .blockhead .bt{font-size:12px;font-weight:700;color:var(--sub);letter-spacing:.05em}
+  .formula{margin:8px 0 0;padding:12px 14px;background:#f7f9fc;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:#334;overflow-x:auto}
+  .formula code{font-family:"SF Mono",Consolas,Menlo,monospace;font-size:12.5px;white-space:nowrap}
+  .formula .lbl{color:var(--sub);margin-right:6px}
+  .formula .ph{color:var(--sub);font-size:12.5px}
+
+  .steps{counter-reset:s;margin:0;padding:0;list-style:none;font-size:13px}
+  .steps li{position:relative;padding:7px 0 7px 30px;border-bottom:1px dashed var(--line);line-height:1.6}
+  .steps li:last-child{border-bottom:0;padding-bottom:2px}
+  .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:9px;width:20px;height:20px;border-radius:50%;background:var(--blue-soft);color:var(--blue);font-size:11.5px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .steps code{font-family:"SF Mono",Consolas,Menlo,monospace;background:#f1f4f8;padding:1px 5px;border-radius:4px;font-size:12px}
+  .note{margin-top:10px;font-size:9.5px;color:#98a2b3;line-height:1.55}
+  .note b{color:var(--ink);font-weight:600}
+
+  /* ---------- tables ---------- */
+  .tbl-wrap{overflow-x:auto;margin-top:10px}
+  table{width:100%;min-width:660px;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{font-weight:650;color:var(--sub);font-size:11.5px;background:#fafbfd;letter-spacing:.02em}
+  td.num{font-variant-numeric:tabular-nums}
+  .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:5px;background:#eef1f5;color:var(--sub);margin-left:4px}
+  .tag.hot{background:var(--amber-soft);color:var(--amber)}
+  .tag.cold{background:var(--blue-soft);color:var(--blue)}
+  .empty-cell{color:var(--sub);text-align:center;padding:20px 10px}
+  .subtle{font-size:9.5px;color:#98a2b3;margin-top:16px}
+  .subtle:first-of-type{margin-top:0}
+
+  footer{margin-top:22px;color:#98a2b3;font-size:9.5px;line-height:1.6}
+
+  /* ---------- 载流量参考表 ---------- */
+  .amptop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .amp-legend{font-size:11px;color:var(--sub)}
+  .amp-legend b{color:var(--blue)}
+  .amp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  @media(max-width:860px){.amp-grid{grid-template-columns:1fr}}
+  .amp-panel{border:1px solid var(--line);border-radius:10px;padding:9px 11px 4px;background:#fff;min-width:0}
+  .amp-panel h4{margin:0 0 7px;font-size:11.5px;font-weight:650;letter-spacing:.04em;display:flex;align-items:center;gap:6px}
+  .amp-panel.cu h4{color:#1f6feb}
+  .amp-panel.al h4{color:#0e7a6a}
+  .amp-panel h4 span{font-weight:400;font-size:10px;color:#98a2b3;letter-spacing:0}
+  .amp-tbl{width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:11px}
+  .amp-tbl col{width:auto !important}
+  .amp-tbl col.c0{width:34px !important}
+  .amp-tbl col.c1,.amp-tbl col.c2,.amp-tbl col.c3,.amp-tbl col.c4{width:calc((100% - 34px) / 4) !important}
+  .amp-tbl th,.amp-tbl td{padding:3px 0;text-align:center;border-bottom:1px solid #eef1f5;font-variant-numeric:tabular-nums;white-space:nowrap;box-sizing:border-box}
+  .amp-tbl td:first-child,.amp-tbl th:first-child{padding-left:4px;padding-right:4px}
+  .amp-tbl thead th{font-weight:600;font-size:10.5px;color:#3f4f6b;background:#f6f8fc;line-height:1.3}
+  .amp-tbl thead tr:first-child th{background:#f0f4fa}
+  .amp-tbl thead th.gp{background:#eaf1fb;color:#2c5c9e;border-right:1px solid #dfe8f5}
+  .amp-tbl thead th.gp3{background:#e9f2ec;color:#2f6b45}
+  .amp-tbl tbody td:first-child{font-weight:600;color:var(--ink);background:#fafbfd}
+  .amp-tbl tbody tr:nth-child(even) td{background:#fbfcfe}
+  .amp-tbl tbody tr:nth-child(even) td:first-child{background:#f5f7fa}
+  .amp-tbl tbody tr:hover td,.amp-tbl tbody tr:hover td:first-child{background:#eef5ff}
+  .amp-tbl tbody tr.hit td,.amp-tbl tbody tr.hit td:first-child{background:#dfeeff;color:#1a4f9c}
+  .amp-tbl tbody td.na{color:#c2cad6}
+  .amp-tbl.ph1 thead th.gp{background:#dbe9ff;color:#15467f}
+  .amp-tbl.ph3 thead th.gp3{background:#d7ecd9;color:#1f5733}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>导线截面积计算器</h1>
+      <p>按功率 / 电流推导 · 单相与三相 · 计入功率因数与常温 / 高温电阻率</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- ============ 输入 ============ -->
+    <section class="card side">
+      <h2><span class="dot"></span>输入条件</h2>
+
+      <div class="group first">
+        <div class="gtitle">供电制式</div>
+        <div class="field">
+          <div class="seg" id="segPhase">
+            <button data-v="1" class="on">单相 220 V</button>
+            <button data-v="3">三相 380 V</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="seg" id="segMode">
+            <button data-v="P" class="on">按功率 P 计算</button>
+            <button data-v="I">按电流 I 计算</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">负载</div>
+        <div class="field" id="fieldP">
+          <label for="P">负载功率 <b>P</b></label>
+          <div class="inputrow">
+            <input id="P" type="text" inputmode="decimal" value="30" autocomplete="off">
+            <div class="unit">kW</div>
+          </div>
+          <div class="ferr" id="ferr-P"></div>
+          <div class="hint" id="hintP"></div>
+        </div>
+        <div class="field" id="fieldI" style="display:none">
+          <label for="I">线路电流 <b>I</b></label>
+          <div class="inputrow">
+            <input id="I" type="text" inputmode="decimal" value="60" autocomplete="off">
+            <div class="unit">A</div>
+          </div>
+          <div class="ferr" id="ferr-I"></div>
+          <div class="hint" id="hintI">直接按电流反推最小截面积。</div>
+        </div>
+        <div class="field" id="fieldCos" style="display:none">
+          <label for="cos">功率因数 <b>cos φ</b></label>
+          <div class="inputrow">
+            <input id="cos" type="text" inputmode="decimal" value="0.85" autocomplete="off">
+          </div>
+          <div class="ferr" id="ferr-cos"></div>
+          <div class="chips" id="chipsCos">
+            <button class="chip" data-v="1">1.0 纯阻性</button>
+            <button class="chip" data-v="0.9">0.9</button>
+            <button class="chip" data-v="0.85">0.85</button>
+            <button class="chip" data-v="0.8">0.8</button>
+            <button class="chip" data-v="0.7">0.7 电机类</button>
+          </div>
+          <div class="hint">单相感性负载（电机 / 空调 / 水泵）一般不取 1，常见 0.7~0.9。</div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">线路</div>
+        <div class="field">
+          <label for="L">线路长度 <b>L</b>（单程）</label>
+          <div class="inputrow">
+            <input id="L" type="text" inputmode="decimal" value="100" autocomplete="off">
+            <div class="unit">m</div>
+          </div>
+          <div class="ferr" id="ferr-L"></div>
+        </div>
+        <div class="field">
+          <label for="dU">允许电压降 <b>ΔU%</b></label>
+          <div class="inputrow">
+            <input id="dU" type="text" inputmode="decimal" value="5" autocomplete="off">
+            <div class="unit">%</div>
+          </div>
+          <div class="ferr" id="ferr-dU"></div>
+          <div class="chips" id="chipsDU">
+            <button class="chip" data-v="3">3%</button>
+            <button class="chip" data-v="5">5%</button>
+            <button class="chip" data-v="7">7%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">材质与环境</div>
+        <div class="field">
+          <label>导线材质</label>
+          <div class="select" id="matSel">
+            <button type="button" class="sel-btn" aria-haspopup="listbox" aria-expanded="false">
+              <span class="sel-label">铜（ρ₂₀ = 0.01724 Ω·mm²/m）</span>
+              <span class="caret"></span>
+            </button>
+            <ul class="sel-list" role="listbox">
+              <li class="sel-opt on" role="option" data-v="cu" data-label="铜（ρ₂₀ = 0.01724 Ω·mm²/m）">铜 <small>0.01724</small></li>
+              <li class="sel-opt" role="option" data-v="al" data-label="铝（ρ₂₀ = 0.02826 Ω·mm²/m）">铝 <small>0.02826</small></li>
+            </ul>
+          </div>
+        </div>
+        <div class="field">
+          <label for="T">工作温度 <b>T</b>（电阻率随温度变化）</label>
+          <div class="inputrow">
+            <input id="T" type="text" inputmode="decimal" value="20" autocomplete="off">
+            <div class="unit">℃</div>
+          </div>
+          <div class="ferr" id="ferr-T"></div>
+          <div class="chips" id="chipsT">
+            <button class="chip" data-v="20">常温 20 ℃</button>
+            <button class="chip" data-v="70">高温 70 ℃</button>
+            <button class="chip" data-v="90">高温 90 ℃</button>
+          </div>
+          <div class="hint" id="hintT"></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gtitle">载流量校核（可留空）</div>
+        <div class="field">
+          <label for="J">允许安培容量 <b>J</b>（A/mm²，0 或留空 = 不校核）</label>
+          <div class="inputrow">
+            <input id="J" type="text" inputmode="decimal" value="" placeholder="留空不校核" autocomplete="off">
+            <div class="unit">A/mm²</div>
+          </div>
+          <div class="ferr" id="ferr-J"></div>
+          <div class="chips" id="segAmp">
+            <button class="chip" data-v="0">不校核</button>
+            <button class="chip" data-v="6">6</button>
+            <button class="chip" data-v="4">4</button>
+            <button class="chip" data-v="2.5">2.5</button>
+            <button class="chip" data-v="1.5">1.5</button>
+          </div>
+          <div class="hint">经验值（按铜）：明敷 6 · 常规 4 · 穿管 2.5 · 封闭高温 1.5 A/mm²。<br>J 随材质和温度变化：铝的载流能力约为同截面铜的 <b>0.61 倍</b>（需截面 ×1.64）；温度越高 J 越低。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 结果 ============ -->
+    <section class="card resultcol">
+      <h2><span class="dot" style="background:var(--green)"></span>计算结果</h2>
+
+      <div class="reshero">
+        <div class="recommend">
+          <div class="rlabel">推荐截面积</div>
+          <span class="badge idle" id="resBadge">待填写</span>
+          <div class="rval"><span class="rnum" id="resBig">—</span><span class="runit">mm²</span></div>
+        </div>
+        <div class="calcval" id="calcVal">计算值 — mm²</div>
+        <div class="hint" id="resWhy">请先补全左侧参数</div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="k">工作温度电阻率 ρ</div><div class="v" id="kRho">—</div></div>
+        <div class="kpi"><div class="k">线路电流 I</div><div class="v" id="kI">—</div></div>
+        <div class="kpi"><div class="k">按 ΔU 所需面积</div><div class="v" id="kSdu">—</div></div>
+        <div class="kpi"><div class="k">载流量所需面积（I/J）</div><div class="v" id="kSamp">—</div></div>
+      </div>
+
+      <div class="blockhead">
+        <span class="bt">计算公式</span>
+        <button id="copyBtn" class="chip">复制为文本</button>
+      </div>
+      <div class="formula" id="formulaBox"><span class="ph">填写完整后显示计算公式与代入过程</span></div>
+
+      <div class="blockhead" id="stepsHead" style="display:none">
+        <span class="bt">推导过程</span>
+      </div>
+      <div class="formula" id="stepsBox" style="display:none">
+        <ol class="steps" id="steps"></ol>
+      </div>
+
+      <div class="note" id="noteBox"></div>
+    </section>
+  </div>
+
+  <!-- ============ 对比表 ============ -->
+  <section class="card wide">
+    <h2><span class="dot" style="background:var(--amber)"></span>不同场景对比</h2>
+
+    <div class="subtle">① 不同导线在当前温度 <b id="mtT">—</b> ℃ 下的电阻率与所需面积（按当前 I、L、ΔU%）</div>
+    <div class="tbl-wrap">
+      <table id="matTbl">
+        <thead><tr><th>导线</th><th>ρ₂₀ (Ω·mm²/m)</th><th>ρ(T) (Ω·mm²/m)</th><th>面积倍数</th><th>需面积 (mm²)</th><th>取标称</th></tr></thead>
+        <tbody><tr><td colspan="6" class="empty-cell">填写完整后显示</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="subtle">② 不同温度场景需要的截面积（按当前 I、L、ΔU% 换算，含载流量校核）</div>
+    <div class="tbl-wrap">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th>温度场景</th><th>电阻率 ρ</th>
+            <th>铜 · 仅按 ΔU</th><th>铜 · 含载流量</th>
+            <th>铝 · 仅按 ΔU</th><th>铝 · 含载流量</th>
+            <th>推荐标称（铜 / 铝）</th>
+          </tr>
+        </thead>
+        <tbody><tr><td colspan="7" class="empty-cell">填写完整后显示</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <b>电阻率公式：</b>ρ(T) = ρ₂₀ · [1 + α(T − 20)]，单位 Ω·mm²/m（ρ₂₀：铜 0.01724、铝 0.02826），铜 α = 0.00393 /℃、铝 α = 0.00403 /℃。
+      面积与 ρ 成正比，温度越高所需面积越大：20 ℃ → 70 ℃ 约放大 1.20 倍。
+    </div>
+  </section>
+
+  <!-- ============ 载流量参考表 ============ -->
+  <section class="card wide ampcard">
+    <div class="amptop">
+      <h2 style="margin-bottom:0"><span class="dot" style="background:#0e8f8f"></span>导线载流量参考表</h2>
+      <div class="amp-legend" id="ampHint"></div>
+    </div>
+    <div class="subtle">铜芯 / 铝芯 · PVC 绝缘 70 ℃ · 环境 30 ℃ · 单回路 · 单相按 2 根载流导体、三相按 3 根载流导体，单位 A</div>
+    <div class="amp-grid">
+      <div class="amp-panel cu">
+        <h4>铜芯 <span>PVC 70 ℃</span></h4>
+        <table class="amp-tbl" id="ampCu">
+          <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2">截面<br>mm²</th>
+              <th colspan="2" class="gp">单相（2 根载流）</th>
+              <th colspan="2" class="gp3">三相（3 根载流）</th>
+            </tr>
+            <tr><th>明敷 C</th><th>穿管 B2</th><th>明敷 C</th><th>穿管 B2</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="amp-panel al">
+        <h4>铝芯 <span>PVC 70 ℃</span></h4>
+        <table class="amp-tbl" id="ampAl">
+          <colgroup><col class="c0"><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
+          <thead>
+            <tr>
+              <th rowspan="2">截面<br>mm²</th>
+              <th colspan="2" class="gp">单相（2 根载流）</th>
+              <th colspan="2" class="gp3">三相（3 根载流）</th>
+            </tr>
+            <tr><th>明敷 C</th><th>穿管 B2</th><th>明敷 C</th><th>穿管 B2</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="note">
+      数值取自 IEC 60364-5-52（GB/T 16895.15）表 B.52.2 / B.52.4：明敷 C 为多芯电缆直接固定于墙面，穿管 B2 为多芯电缆穿管敷于墙面；表中为<b>载流量 I<sub>z</sub>（A）</b>而非安培容量 J，J = I<sub>z</sub> / S。
+      单相用 2 根载流导体列、三相用 3 根载流导体列（后者因相互发热约低 10%）；“—”表示标准未给该截面组合（穿管列只列至 120 mm²，铝芯自 2.5 mm² 起）。
+      环境温度非 30 ℃ 或成组敷设需乘修正系数（PVC 35 ℃ 取 0.94、40 ℃ 取 0.87）；实际请以标准原文或厂家数据为准。
+    </div>
+  </section>
+
+  <footer>
+    说明：由 ΔU 约束时 S = k·ρ·L·I / (ΔU%·U)，k 单相取 2、三相取 √3，所以高温下 ρ 变大、所需面积同步变大。
+    载流量约束 S = I/J 按经验安培容量简化，并随材质与温度折减。结果仅供参考，实际选型还需结合敷设方式、并联根数、短路热稳定与当地规范。
+  </footer>
+</div>
+
+<script>
+const RHO20 = { cu: 1.724e-8, al: 2.826e-8 };
+const ALPHA  = { cu: 0.00393, al: 0.00403 };
+const MAT_CN = { cu: '铜', al: '铝' };
+
+// 常用标称截面积
+const STD = [0.5,0.75,1,1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630];
+
+const state = { phase: 1, mode: 'P', mat: 'cu' };
+
+const $ = id => document.getElementById(id);
+const fmt = (x, n = 3) => {
+  if (!isFinite(x)) return '—';
+  if (x === 0) return '0';
+  if (Math.abs(x) >= 1e6 || Math.abs(x) < 1e-4) return x.toExponential(2);
+  return (+x.toFixed(n)).toString();
+};
+const rhoAt = (T, mat) => RHO20[mat] * (1 + ALPHA[mat] * (T - 20)) * 1e6; // Ω·mm²/m
+const nextStd = S => STD.find(v => v >= S) || null;
+
+/* ---------- 分段按钮 ---------- */
+function bindSeg(id, cb) {
+  const el = $(id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cb(b.dataset.v);
+  });
+}
+bindSeg('segPhase', v => { state.phase = +v; recalc(); });
+bindSeg('segMode',  v => { state.mode = v; recalc(); });
+
+/* ---------- 快捷值 ---------- */
+$('chipsDU').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('dU').value = b.dataset.v; recalc();
+});
+$('chipsT').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('T').value = b.dataset.v; recalc();
+});
+$('chipsCos').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('cos').value = b.dataset.v; recalc();
+});
+$('segAmp').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  $('J').value = b.dataset.v; recalc();
+});
+
+/* ---------- 自定义下拉（宽度与输入框严格对齐） ---------- */
+const matSel = $('matSel');
+const matBtn = matSel.querySelector('.sel-btn');
+const matLabel = matSel.querySelector('.sel-label');
+
+matBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = matSel.classList.toggle('open');
+  matBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+matSel.querySelectorAll('.sel-opt').forEach(li => {
+  li.addEventListener('click', () => {
+    state.mat = li.dataset.v;
+    matLabel.textContent = li.dataset.label;
+    matSel.querySelectorAll('.sel-opt').forEach(x => x.classList.toggle('on', x === li));
+    matSel.classList.remove('open');
+    matBtn.setAttribute('aria-expanded', 'false');
+    recalc();
+  });
+});
+document.addEventListener('click', e => {
+  if (!matSel.contains(e.target)) {
+    matSel.classList.remove('open');
+    matBtn.setAttribute('aria-expanded', 'false');
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && matSel.classList.contains('open')) {
+    matSel.classList.remove('open');
+    matBtn.setAttribute('aria-expanded', 'false');
+    matBtn.focus();
+  }
+});
+
+/* ---------- 输入事件 ---------- */
+['P','I','cos','L','dU','T','J'].forEach(id => $(id).addEventListener('input', recalc));
+
+/* ---------- 校验 ---------- */
+const NUM_FIELDS = ['P','I','cos','L','dU','T','J'];
+
+function readNum(id) {
+  const el = $(id);
+  const raw = (el.value || '').trim();
+  if (raw === '') return { v: NaN, err: '请填写' };
+  const v = Number(raw);
+  if (!Number.isFinite(v)) return { v: NaN, err: '请输入数字' };
+  return { v, err: '' };
+}
+
+function applyErrors(errs) {
+  NUM_FIELDS.forEach(k => {
+    const el = $(k);
+    if (!el) return;
+    const box = $('ferr-' + k);
+    const has = !!errs[k];
+    el.classList.toggle('invalid', has);
+    if (box) {
+      box.textContent = has ? errs[k] : '';
+      box.classList.toggle('show', has);
+    }
+  });
+}
+
+function syncChips(id, val) {
+  const box = $(id);
+  if (!box) return;
+  box.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', Number(c.dataset.v) === val));
+}
+
+/* ---------- 空状态 ---------- */
+function renderEmpty() {
+  $('resBig').textContent = '—';
+  $('resBig').classList.add('empty');
+  $('calcVal').textContent = '计算值 —';
+  $('resBadge').textContent = '待填写';
+  $('resBadge').className = 'badge idle';
+  $('resWhy').textContent = '请先补全左侧标红的参数，再查看结果';
+  $('kRho').textContent = '—';
+  $('kI').textContent = '—';
+  $('kSdu').textContent = '—';
+  $('kSamp').textContent = '—';
+  $('formulaBox').innerHTML = '<span class="ph">填写完整后显示计算公式与代入过程</span>';
+  $('stepsBox').style.display = 'none';
+  $('stepsHead').style.display = 'none';
+  $('steps').innerHTML = '';
+  $('noteBox').textContent = '';
+  $('mtT').textContent = '—';
+  $('matTbl').querySelector('tbody').innerHTML =
+    '<tr><td colspan="6" class="empty-cell">填写完整后显示</td></tr>';
+  $('tbl').querySelector('tbody').innerHTML =
+    '<tr><td colspan="7" class="empty-cell">填写完整后显示</td></tr>';
+  markAmpHit(null, null);
+}
+
+/* ---------- 主计算 ---------- */
+function recalc() {
+  const phase = state.phase;
+  const mode  = state.mode;
+  const mat   = state.mat;
+
+  const errs = {};
+  let P = NaN, I = NaN, cos = 1;
+
+  if (mode === 'P') {
+    const p = readNum('P');
+    if (p.err) errs.P = p.err;
+    else if (!(p.v > 0)) errs.P = '功率需大于 0';
+    P = p.v;
+
+    const c = readNum('cos');
+    if (c.err) errs.cos = c.err;
+    else if (!(c.v > 0 && c.v <= 1)) errs.cos = '应在 0～1 之间';
+    cos = c.v;
+  } else {
+    const i = readNum('I');
+    if (i.err) errs.I = i.err;
+    else if (!(i.v > 0)) errs.I = '电流需大于 0';
+    I = i.v;
+  }
+
+  const l = readNum('L');
+  if (l.err) errs.L = l.err;
+  else if (!(l.v > 0)) errs.L = '长度需大于 0';
+  const L = l.v;
+
+  const du = readNum('dU');
+  if (du.err) errs.dU = du.err;
+  else if (!(du.v > 0 && du.v <= 100)) errs.dU = '应在 0～100 之间';
+  const dU = du.v;
+
+  const t = readNum('T');
+  if (t.err) errs.T = t.err;
+  else if (!(t.v >= -20 && t.v <= 200)) errs.T = '应在 -20～200 ℃ 之间';
+  const T = t.v;
+
+  // J 可留空 = 不校核
+  let Jv = 0;
+  const jraw = ($('J').value || '').trim();
+  if (jraw !== '') {
+    const jn = Number(jraw);
+    if (!Number.isFinite(jn) || jn < 0) errs.J = '应为 ≥ 0 的数字';
+    else Jv = jn;
+  }
+
+  // 显示/隐藏字段
+  $('fieldP').style.display = mode === 'P' ? '' : 'none';
+  $('fieldI').style.display = mode === 'I' ? '' : 'none';
+  $('fieldCos').style.display = mode === 'P' ? '' : 'none';
+
+  // 提示与 chip 同步
+  const V = phase === 3 ? 380 : 220;
+  $('hintP').innerHTML = phase === 3
+    ? `三相：I = P / (√3 · U · cos φ)，U = 380 V，cos φ = <b>${isFinite(cos) ? fmt(cos, 2) : '—'}</b>`
+    : `单相：I = P / (U · cos φ)，U = 220 V，cos φ = <b>${isFinite(cos) ? fmt(cos, 2) : '—'}</b>`;
+  $('hintT').innerHTML = isFinite(T)
+    ? `T = <b>${T} ℃</b> 时，ρ${MAT_CN[mat]} = ${fmt(rhoAt(T, mat), 4)} Ω·mm²/m`
+    : '';
+  syncChips('chipsDU', dU);
+  syncChips('chipsT', T);
+  syncChips('chipsCos', cos);
+  syncChips('segAmp', Jv);
+
+  applyErrors(errs);
+
+  if (Object.keys(errs).length) {
+    renderEmpty();
+    return;
+  }
+
+  /* ===== 计算 ===== */
+  const rho = rhoAt(T, mat);
+
+  if (mode === 'P') {
+    const Pw = P * 1000;
+    I = phase === 3 ? Pw / (Math.sqrt(3) * 380 * cos) : Pw / (220 * cos);
+  }
+
+  const k = phase === 3 ? Math.sqrt(3) : 2;
+  const dUallow = V * (dU / 100);
+  const Sdu = (k * rho * L * I) / dUallow;
+
+  // 载流量：J 随材质与温度折减
+  const kT = 1 + ALPHA[mat] * (T - 20);
+  const Jmat = Jv > 0 ? Jv / (mat === 'al' ? 1.64 : 1) / kT : 0;
+  const Samp = Jmat > 0 ? I / Jmat : 0;
+
+  const Sreq = Math.max(Sdu, Samp);
+  const std = nextStd(Sreq);
+
+  /* ===== 渲染 ===== */
+  $('kRho').textContent = fmt(rho, 4) + ' Ω·mm²/m';
+  $('kI').textContent = fmt(I, 2) + ' A';
+  $('kSdu').textContent = fmt(Sdu, 2) + ' mm²';
+  $('kSamp').textContent = Jv > 0 ? fmt(Samp, 2) + ' mm²' : '不校核';
+
+  // 重点突出“推荐截面积”（向上取的标称截面）；计算值作为小字备注
+  $('resBig').classList.remove('empty');
+  $('resBig').textContent = std || fmt(Sreq, 2);
+  $('calcVal').textContent = '计算值 ' + fmt(Sreq, 2) + ' mm²' + (std ? '，向上取标称' : '，超出常用标称表');
+
+  let why = '', badge = '', cls = '';
+  if (Samp > Sdu) {
+    why = `由<b>载流量</b>约束决定（I/J = ${fmt(Samp, 2)} mm² > ΔU 所需 ${fmt(Sdu, 2)} mm²）`;
+    badge = '载流量控制'; cls = 'warn';
+  } else {
+    why = `由<b>电压降</b>约束决定（ΔU ≤ ${dU}% 时需 ≥ ${fmt(Sdu, 2)} mm²）`;
+    badge = 'ΔU 控制'; cls = '';
+  }
+  $('resWhy').innerHTML = why;
+  $('resBadge').textContent = badge;
+  $('resBadge').className = 'badge ' + cls;
+
+  // 公式框
+  const fBox = $('formulaBox');
+  if (mode === 'P') {
+    fBox.innerHTML = phase === 3
+      ? `<div class="lbl">核心公式（三相）</div>
+         <code>I = P / (√3·U·cosφ)</code> → <code>S = √3·ρ·L·I / (ΔU%·U)</code><br>
+         <span class="lbl" style="margin-top:6px;display:inline-block">代入</span>
+         <code>I = ${fmt(P, 3)}×1000 / (√3×380×${fmt(cos, 2)}) = ${fmt(I, 2)} A</code>`
+      : `<div class="lbl">核心公式（单相）</div>
+         <code>I = P / (U·cosφ)</code> → <code>S = 2·ρ·L·I / (ΔU%·U)</code><br>
+         <span class="lbl" style="margin-top:6px;display:inline-block">代入</span>
+         <code>I = ${fmt(P, 3)}×1000 / (220×${fmt(cos, 2)}) = ${fmt(I, 2)} A</code>`;
+  } else {
+    fBox.innerHTML = phase === 3
+      ? `<div class="lbl">核心公式（三相）</div><code>S = √3·ρ·L·I / (ΔU% · U)</code>`
+      : `<div class="lbl">核心公式（单相）</div><code>S = 2·ρ·L·I / (ΔU% · U)</code>`;
+  }
+
+  // 推导步骤
+  const st = [];
+  st.push(`电阻率：ρ = ρ₂₀·[1+α(T−20)] = ${fmt(RHO20[mat] * 1e6, 4)}×[1+${ALPHA[mat]}×(${T}−20)] = <code>${fmt(rho, 4)}</code> Ω·mm²/m`);
+  if (mode === 'P') {
+    st.push(`电流：I = ${phase === 3 ? 'P/(√3·U·cosφ)' : 'P/(U·cosφ)'} = <code>${fmt(I, 2)}</code> A`);
+  } else {
+    st.push(`电流：<code>I = ${fmt(I, 2)} A</code>（已知）`);
+  }
+  st.push(`允许压降：ΔU = ${dU}% × ${V} V = <code>${fmt(dUallow, 1)}</code> V`);
+  st.push(`由 ΔU 求面积：S = ${phase === 3 ? '√3' : '2'}·ρ·L·I / ΔU = ${phase === 3 ? '1.732' : '2'}×${fmt(rho, 4)}×${fmt(L, 0)}×${fmt(I, 2)} / ${fmt(dUallow, 1)} = <code>${fmt(Sdu, 2)}</code> mm²`);
+  if (Jv > 0) {
+    st.push(`载流量校核：J = ${Jv} A/mm²${mat === 'al' ? '（铝按载流能力 0.61 倍折算）' : ''}${T !== 20 ? '（温度折减 ' + fmt(kT, 3) + ' 倍）' : ''} → J = <code>${fmt(Jmat, 3)}</code> A/mm²，S = I/J = <code>${fmt(Samp, 2)}</code> mm²`);
+  }
+  st.push(`取最大值 S = <code>${fmt(Sreq, 2)}</code> mm² → 向上取标称 <code>${std || '—'}</code> mm²`);
+  $('steps').innerHTML = st.map(s => `<li>${s}</li>`).join('');
+  $('stepsBox').style.display = '';
+  $('stepsHead').style.display = '';
+
+  // 高温备注
+  const rhoR = rho / (RHO20[mat] * 1e6);
+  $('noteBox').innerHTML = rhoR > 1.001
+    ? `当前温度 ${T} ℃ 的电阻率是 20 ℃ 的 <b>${fmt(rhoR, 3)} 倍</b>，因此所需面积相应放大 <b>${fmt(rhoR, 3)} 倍</b>。`
+    : `当前为常温基准（20 ℃）。提高温度会把 ρ 与所需面积同步放大。`;
+
+  // 材质对比表
+  $('mtT').textContent = T;
+  const S_cur_cu = (k * rhoAt(T, 'cu') * L * I) / dUallow;
+  const S_cur_al = (k * rhoAt(T, 'al') * L * I) / dUallow;
+  $('matTbl').querySelector('tbody').innerHTML = [
+    { n: '铜', r20: rhoAt(20, 'cu'), rT: rhoAt(T, 'cu'), ratio: 1, sq: S_cur_cu },
+    { n: '铝', r20: rhoAt(20, 'al'), rT: rhoAt(T, 'al'), ratio: rhoAt(T, 'al') / rhoAt(T, 'cu'), sq: S_cur_al }
+  ].map(x => `<tr><td>${x.n}</td><td class="num">${fmt(x.r20, 4)}</td><td class="num">${fmt(x.rT, 4)}</td><td class="num">${fmt(x.ratio, 3)}×</td><td class="num">${fmt(x.sq, 2)}</td><td class="num">${nextStd(x.sq) || '—'}</td></tr>`).join('');
+
+  // 温度场景表
+  const rows = buildRows(phase, mat, L, dU, I, Jv, T);
+  $('tbl').querySelector('tbody').innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.label} <span class="tag ${r.hot ? 'hot' : 'cold'}">${r.hot ? '高温' : '常温'} ${r.T}℃</span></td>
+      <td class="num">${fmt(r.rho, 4)}</td>
+      <td class="num">${fmt(r.Sdu, 2)}</td>
+      <td class="num">${r.SampCu > 0 ? fmt(Math.max(r.Sdu, r.SampCu), 2) : '—'}</td>
+      <td class="num">${fmt(r.SduAl, 2)}</td>
+      <td class="num">${r.SampAl > 0 ? fmt(Math.max(r.SduAl, r.SampAl), 2) : '—'}</td>
+      <td class="num">${nextStd(Math.max(r.Sdu, r.SampCu)) || '—'} / ${nextStd(Math.max(r.SduAl, r.SampAl)) || '—'}</td>
+    </tr>`).join('');
+
+  markAmpHit(std, phase);
+}
+
+function buildRows(phase, mat, L, dU, I, amp, curT) {
+  const k = phase === 3 ? Math.sqrt(3) : 2;
+  const V = phase === 3 ? 380 : 220;
+  const dUallow = V * (dU / 100);
+  const scenarios = [
+    { label: '标准环境', T: 20, hot: false },
+    { label: '运行发热', T: 70, hot: true },
+    { label: '高温 / 重载', T: 90, hot: true }
+  ];
+  return scenarios.map(s => {
+    const rho = rhoAt(s.T, mat);
+    const rhoAl = rhoAt(s.T, 'al');
+    const Sdu = (k * rho * L * I) / dUallow;
+    const SduAl = (k * rhoAl * L * I) / dUallow;
+    const kT = 1 + ALPHA.cu * (s.T - 20);
+    const SampCu = amp > 0 ? I / (amp / kT) : 0;
+    const SampAl = amp > 0 ? I / ((amp / 1.64) / kT) : 0;
+    return { ...s, rho, Sdu, SampCu, SampAl, SduAl };
+  });
+}
+
+/* ---------- 载流量参考表：IEC 60364-5-52 表 B.52.2 / B.52.4，PVC 70℃，30℃，单回路，A ----------
+   列：截面, 铜-单相明敷C, 铜-单相穿管B2, 铜-三相明敷C, 铜-三相穿管B2,
+       铝-单相明敷C, 铝-单相穿管B2, 铝-三相明敷C, 铝-三相穿管B2  (null = 标准未列) */
+const AMP_TABLE = [
+  [1.5, 19.5, 16.5, 17.5, 15,   null, null, null, null],
+  [2.5, 27,   23,   24,   20,   21,   17.5, 18.5, 15.5],
+  [4,   36,   30,   32,   27,   28,   24,   25,   21  ],
+  [6,   46,   38,   41,   34,   36,   30,   32,   27  ],
+  [10,  63,   52,   57,   46,   49,   41,   44,   36  ],
+  [16,  85,   69,   76,   62,   66,   54,   59,   48  ],
+  [25,  112,  90,   96,   80,   83,   71,   73,   62  ],
+  [35,  138,  111,  119,  99,   103,  86,   90,   77  ],
+  [50,  168,  133,  144,  118,  125,  104,  110,  92  ],
+  [70,  213,  168,  184,  149,  160,  131,  140,  116 ],
+  [95,  258,  201,  223,  179,  195,  157,  170,  139 ],
+  [120, 299,  232,  259,  206,  226,  181,  197,  160 ],
+  [150, 344,  null, 299,  null, 261,  null, 227,  null],
+  [185, 392,  null, 341,  null, 298,  null, 259,  null],
+  [240, 461,  null, 403,  null, 352,  null, 305,  null]
+];
+const cell = v => v == null ? '<td class="na">—</td>' : `<td>${v}</td>`;
+function renderAmpTable() {
+  const cu = $('ampCu').querySelector('tbody');
+  const al = $('ampAl').querySelector('tbody');
+  cu.innerHTML = AMP_TABLE.map(r => `<tr data-s="${r[0]}"><td>${r[0]}</td>${r.slice(1,5).map(cell).join('')}</tr>`).join('');
+  al.innerHTML = AMP_TABLE.map(r => `<tr data-s="${r[0]}"><td>${r[0]}</td>${r.slice(5,9).map(cell).join('')}</tr>`).join('');
+}
+function markAmpHit(std, phase) {
+  const hit = std ? String(std) : null;
+  document.querySelectorAll('.amp-tbl tbody tr').forEach(tr => tr.classList.toggle('hit', tr.dataset.s === hit));
+  document.querySelectorAll('.amp-tbl').forEach(t => {
+    t.classList.toggle('ph1', phase === 1);
+    t.classList.toggle('ph3', phase === 3);
+  });
+  const ph = phase === 3 ? '三相列' : '单相列';
+  $('ampHint').innerHTML = hit
+    ? `当前取<b>${ph}</b> · 高亮行 = 推荐截面 <b>${hit} mm²</b>`
+    : '';
+}
+
+$('copyBtn').addEventListener('click', async () => {
+  const t = ($('formulaBox').innerText + '\n' + $('steps').innerText).replace(/\s+/g, ' ').trim();
+  try {
+    await navigator.clipboard.writeText(t);
+    $('copyBtn').textContent = '已复制 ✓';
+  } catch (e) {
+    $('copyBtn').textContent = '复制失败';
+  }
+  setTimeout(() => { $('copyBtn').textContent = '复制为文本'; }, 1500);
+});
+
+renderAmpTable();
+recalc();
+</script>
+</body>
+</html>
